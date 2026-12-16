@@ -1,8 +1,10 @@
 name: validate
 
+# deploy#1364 / deploy#1377: public repository, so GitHub-hosted by necessity (the self-hosted runner group refuses public
+# repositories). It runs on a push to main only, not on every branch and not on pull requests.
 on:
   push:
-  pull_request:
+    branches: [main]
 
 jobs:
   validate-skills:
