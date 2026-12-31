@@ -46,7 +46,7 @@ Every request goes to one endpoint:
 Authenticate with the `X-API-Key` header, reading the key from the
 `NEUROAPI_API_KEY` environment variable - never hardcode it. The body takes a
 `prompt` and a `mode` (`fast` | `smart` | `max`, default `smart`). A
-non-streaming run longer than 300 seconds returns `504` `agent_timeout`
+non-streaming run longer than 300 seconds stops with `agent_timeout`
 and is not billed. Use `stream: true` for long runs, including `max`.
 
 ```bash
@@ -198,7 +198,7 @@ def ask(prompt: str, mode: str = "smart") -> str:
         "https://api.neurobro.ai/api/v1/agent/ask",
         headers={"X-API-Key": os.environ["NEUROAPI_API_KEY"]},
         json={"prompt": prompt, "mode": mode},
-        timeout=60,
+        timeout=300,
     )
     res.raise_for_status()
     return res.json()["answer"]

@@ -9,7 +9,7 @@ surfaced in logs and dashboards. The REST API has no OAuth and no
 the MCP server (see [MCP](#mcp)).
 
 `version` on `GET /health` is the deployed build, the same value as the
-`X-Build` header. The quickstart example is `0.1.13`.
+`X-Build` header. The quickstart example is `0.4.2`.
 
 ---
 
@@ -32,7 +32,7 @@ Response `200`:
 {
   "status": "healthy",
   "service": "neuroapi",
-  "version": "0.1.13",
+  "version": "0.4.2",
   "authenticated": true,
   "key_prefix": "neuro_a1b2c3d4",
   "timestamp": "2026-05-08T12:34:56.789Z"
@@ -93,9 +93,9 @@ least 120 seconds.
 
 | Mode | `cost_units` debited | Plans |
 | --- | --- | --- |
-| `fast` | 1 | all |
+| `fast` | 2 | all |
 | `smart` | 2 | all |
-| `max` | 8 | Pro, Enterprise |
+| `max` | 8 | Pro, Scale, Enterprise |
 
 Read `usage.cost_units` on the success response. That field is the debit.
 
@@ -170,10 +170,13 @@ On failure the last event is
 `data: {"type":"error","message":"agent run failed"}` and there is no
 `[DONE]`. Ignore event types and fields you do not recognize.
 
-A non-streaming run longer than 300 seconds returns `504` `agent_timeout`
-and is not billed. Stream long research with `stream: true`.
+A non-streaming run longer than 300 seconds stops with `agent_timeout`
+and is not billed. Stream long research with `stream: true`. A non-streaming
+run still going after about 80 seconds answers `200` early
+(`X-Response-Committed: keepalive`), so a later failure arrives as `200`
+with the error in `detail`. Check for `detail` before reading `answer`.
 
-Use `timeout=60` on a sync call, at least 120 seconds with `output_schema`,
+Use `timeout=300` on a sync call, including with `output_schema`,
 and `timeout=None` when streaming.
 
 A stream that fails before the answer is complete is free. If the final
@@ -208,13 +211,13 @@ Generate the key once, outside the retry loop, and reuse it.
 | `200` | Success. Debits `usage.cost_units`. | - |
 | `400` | Malformed body, bad `Idempotency-Key`, or `output_schema` combined with `stream: true`. | No - fix the request |
 | `401` | Missing, invalid, revoked, or expired `X-API-Key`. | No |
-| `402` | `payment_required`, or `quota_exceeded` when this `mode` costs more than the quota left. | No (fix billing first) |
+| `402` | `payment_required`. | No (fix billing first) |
 | `403` | `no_active_subscription`, or `mode_not_in_plan` (`max` needs Pro+). | No (subscribe, lower the mode, or upgrade) |
 | `404` | Endpoint or resource not found. | No |
 | `409` | Same `Idempotency-Key` still in flight. | Yes, once it completes |
 | `413` | Body larger than 8 MiB. Plain text, not JSON. | No (send a smaller body) |
 | `422` | Body validation, idempotency-key mismatch, or unusable `output_schema`. | No |
-| `429` | `rate_limited`, `quota_exceeded` (period spent), or `too_many_concurrent_runs` (Starter 2, Pro 5, Enterprise 10 in flight, MCP included, not billed). | Yes. `Retry-After` for a rate limit or concurrent runs. `X-Quota-Reset` for quota. |
+| `429` | `rate_limited`, `quota_exceeded` (period spent), or `too_many_concurrent_runs` (Starter 2, Pro 5, Scale 8, Enterprise 10 in flight, MCP included, not billed). | Yes. `Retry-After` for a rate limit or concurrent runs. `X-Quota-Reset` for quota. |
 | `500` | Server-side bug. | Maybe (idempotent calls) |
 | `503` | Agent capacity saturated. Not billed. | Yes, with backoff |
 | `504` | `agent_timeout`. Non-streaming run exceeded 300 seconds. Not billed. | Yes, with `stream: true` or a simpler prompt |
@@ -275,7 +278,8 @@ Present on every response:
 | `X-RateLimit-Reset` | Unix timestamp of the window reset. |
 | `Retry-After` | Seconds until the next allowed call. Only on `429`. |
 
-Per-minute budgets: Starter 60, Pro 60, Enterprise 300 (negotiable).
+Per-minute budgets, per key: Starter 20, Pro 60, Scale 120, Enterprise 300
+(negotiable).
 
 ### Quota headers
 
@@ -283,8 +287,8 @@ Present on billable responses (not on `/health`):
 
 | Header | Meaning |
 | --- | --- |
-| `X-Quota-Limit` | Requests included in the current period. |
-| `X-Quota-Remaining` | Requests left before the quota is exhausted. |
+| `X-Quota-Limit` | Cost units included in the current period. |
+| `X-Quota-Remaining` | Cost units left before the quota is exhausted. |
 | `X-Quota-Reset` | Unix timestamp at which the period rolls over. |
 
 These travel on billable calls only. `/health` reports no quota. Quota is
@@ -301,9 +305,11 @@ Remote MCP server, Streamable HTTP:
 https://api.neurobro.ai/api/v1/mcp
 ```
 
-One tool, `ask_neuroapi`. It runs the same single-turn research as a
-non-streaming `POST /agent/ask`, with the same rate limits, concurrent-run
-cap, quota, and `cost_units`. Inputs mirror the REST body: `prompt`
+The research tool is `ask_neuroapi`. A key on Pro or above also gets
+`get_public_disclosures`, and a Neurobro account sign-in (Claude Code and
+Claude) gets tools for your own account and data. `ask_neuroapi` runs the same single-turn research as a
+non-streaming `POST /agent/ask`. With an API key, it has the same rate
+limits, concurrent-run cap, quota, and `cost_units`. Inputs mirror the REST body: `prompt`
 (required), `mode`, `message_history`, `system_prompt`, `output_schema`.
 The result has the same fields: `answer` (or `output` when
 `output_schema` is set), `mode`, `request_id`, and `usage`. MCP calls are
