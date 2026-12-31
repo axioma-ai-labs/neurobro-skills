@@ -60,11 +60,11 @@ The skills call `POST /agent/ask`, and each successful call debits `cost_units` 
 
 | Mode | Cost | What it's for | Plans |
 | --- | --- | --- | --- |
-| `fast` | 1 unit | Quick answers with core market knowledge | All |
+| `fast` | 2 units | Quick answers with core market knowledge | All |
 | `smart` (default) | 2 units | Deeper reasoning for analysis and trade setups | All |
-| `max` | 8 units | Deep multi-asset investigations | Pro, Enterprise |
+| `max` | 8 units | Deep multi-asset investigations | Pro, Scale, Enterprise |
 
-Starter is $49 a month for 10,000 units, Pro is $299 a month for 100,000 units, and Enterprise starts at 1,000,000 units. Details are on the [pricing page](https://neuroapi.neurobro.ai/docs/pricing).
+Starter is $49 a month for 10,000 units, and Pro is $299 a month for 100,000 units. Scale is $999, $2,399, or $4,599 a month for 400,000, 1,000,000, or 2,000,000 units, and Enterprise covers more than 2,000,000. Plans also include [data routes](https://neuroapi.neurobro.ai/docs/api/data), which use separate data credits. Details are on the [pricing page](https://neuroapi.neurobro.ai/docs/pricing).
 
 ## MCP
 
@@ -74,9 +74,9 @@ The same research is also available as an MCP tool:
 https://api.neurobro.ai/api/v1/mcp
 ```
 
-It speaks Streamable HTTP and exposes one tool, `ask_neuroapi`. Send your key in the `X-API-Key` header. On this endpoint only, `Authorization: Bearer` also works. The REST API does not accept it. Never put the key in the URL.
+It speaks Streamable HTTP. The research tool is `ask_neuroapi`, and a key on Pro or above also gets `get_public_disclosures`. Send your key in the `X-API-Key` header. On this endpoint only, `Authorization: Bearer` also works. The REST API does not accept it. Never put the key in the URL. Claude Code and Claude can also sign in with your Neurobro account, with no key. Those requests count against your Neurobro app account.
 
-Setup for Claude Code, Cursor, VS Code, and Claude Desktop is in [Connect a client](https://neuroapi.neurobro.ai/docs/mcp/clients). Field details are in [the endpoint reference](skills/neurobro-market-research/references/endpoints.md#mcp). For runnable Python examples, see the [NeuroAPI Cookbook](https://github.com/axioma-ai-labs/neuroapi-cookbook).
+Setup for Claude Code, Cursor, VS Code, and Claude is in [Connect a client](https://neuroapi.neurobro.ai/docs/mcp/clients). Field details are in [the endpoint reference](skills/neurobro-market-research/references/endpoints.md#mcp). For runnable Python examples, see the [NeuroAPI Cookbook](https://github.com/axioma-ai-labs/neuroapi-cookbook).
 
 NeuroAPI answers are AI research, not financial advice. They can be wrong, and you decide what to do with them.
 

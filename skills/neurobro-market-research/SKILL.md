@@ -110,7 +110,7 @@ deliberately.
 
 | Mode | Best for | `cost_units` | Plans |
 | --- | --- | --- | --- |
-| `fast` | Quick asset checks, narrative pulses, high-volume financial Q&A | 1 | all |
+| `fast` | Quick asset checks, narrative pulses, high-volume financial Q&A | 2 | all |
 | `smart` | Technical analysis, trade setups, fundamental single-stock research | 2 | all |
 | `max` | Deep multi-asset investigations, broad-coverage fundamental analysis, highest-stakes research | 8 | Pro+ |
 
@@ -119,7 +119,7 @@ deliberately.
 - Use `max` when the question spans many assets or demands the deepest
   reasoning. Calling `max` on a Starter key returns `403` `mode_not_in_plan`;
   fall back to `smart`. Prefer `stream: true` for `max`. A non-streaming run
-  longer than 300 seconds returns `504` `agent_timeout` and is not billed.
+  longer than 300 seconds stops with `agent_timeout` and is not billed.
 - `cost_units` is what gets debited from billable quota. Don't reach for `max`
   by reflex; it costs 4x a `smart` call.
 
@@ -153,7 +153,7 @@ def ask(prompt: str, history: list[dict] | None = None, mode: str = "smart") -> 
         URL,
         headers=HEADERS,
         json={"prompt": prompt, "mode": mode, "message_history": history or []},
-        timeout=60,
+        timeout=300,
     )
     res.raise_for_status()
     return res.json()
@@ -174,7 +174,7 @@ Persist the transcript on your side; trim the oldest turns once it gets long
 ### Streaming a long answer (SSE)
 
 Pass `"stream": true` for a long run, including `max`. A non-streaming run
-longer than 300 seconds returns `504` `agent_timeout` and is not billed.
+longer than 300 seconds stops with `agent_timeout` and is not billed.
 Each event is `{"type": "status_update" | "complete", "data": {"answer", "usage"}}`.
 Append `data.answer.chunk.content`. `data.answer` is `null` when that event
 has no text. `data.usage` arrives once, near the end. Success ends with
@@ -248,16 +248,16 @@ send the API key.
 
 - **Don't retry** - `400`, `401`, `413`, `422`. `401` is a missing, invalid,
   revoked, or expired key.
-- **Billing** - `402` is `payment_required`, or `quota_exceeded` when this
-  `mode` costs more than the quota left. No plan is `403`
+- **Billing** - `402` is `payment_required`. No plan is `403`
   `no_active_subscription`.
 - **Lower the mode** - `403` `mode_not_in_plan`. Retry with `smart` or `fast`.
 - **Wait, then retry** - `409`: that `Idempotency-Key` is still in flight.
 - **`429`** - `Retry-After` for `rate_limited` and `too_many_concurrent_runs`
-  (Starter 2, Pro 5, Enterprise 10 in flight, MCP included, not billed).
+  (Starter 2, Pro 5, Scale 8, Enterprise 10 in flight, MCP included, not billed).
   `X-Quota-Reset` for `quota_exceeded`. Cap at 3.
 - **`503`** - exponential backoff. No quota charged.
-- **`504` `agent_timeout`** - non-streaming run exceeded 300 seconds. Not
+- **`agent_timeout`** - non-streaming run exceeded 300 seconds. It can arrive
+  as `504`, or as `200` with the error in `detail` after a long run. Not
   billed. Retry with `stream: true`, or a simpler prompt.
 - **`500`** - maybe, and only for an idempotent call.
 
